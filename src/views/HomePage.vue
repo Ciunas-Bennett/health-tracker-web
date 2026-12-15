@@ -2,16 +2,17 @@
   <div class="row">
     <div class="col">
       <div class="card">
-        <h5 class="card-header">Registered Users</h5>
+        <h5 class="card-header">Welcome</h5>
         <div class="card-body">
-          <h5 class="card-title">{{ users.length }} users</h5>
-          <router-link id="users-more-details" to="/users" class="btn btn-primary">More Details...</router-link>
+          <h5 class="card-title">{{ auth.user && auth.user.name }}</h5>
+          <p class="card-text">{{ auth.user && auth.user.email }}</p>
+          <router-link to="/users" class="btn btn-primary">Your Profile...</router-link>
         </div>
       </div>
     </div>
     <div class="col">
       <div class="card">
-        <h5 class="card-header">Total Activities</h5>
+        <h5 class="card-header">Your Activities</h5>
         <div class="card-body">
           <h5 class="card-title">{{ activities.length }} activities</h5>
           <router-link id="activities-more-details" to="/activities" class="btn btn-primary">More Details...</router-link>
@@ -23,20 +24,28 @@
 
 <script>
 import api from "../api";
+import { useAuthStore } from "../stores/auth";
 
 export default {
   name: "HomePage",
+  setup() {
+    const auth = useAuthStore();
+    return { auth };
+  },
   data: () => ({
-    users: [],
     activities: []
   }),
   created() {
-    api.get("/api/users")
-        .then(res => this.users = res.data)
-        .catch(() => alert("Error while fetching users"));
+    // the API returns 404 when the user has no activities yet - not an error
     api.get("/api/activities")
         .then(res => this.activities = res.data)
-        .catch(() => alert("Error while fetching activities"));
+        .catch(error => {
+          if (error.response && error.response.status === 404) {
+            this.activities = [];
+          } else {
+            alert("Error while fetching activities");
+          }
+        });
   }
 };
 </script>
