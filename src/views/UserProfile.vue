@@ -89,14 +89,21 @@ export default {
     updateUser: function () {
       const userId = this.$route.params.id;
       const url = `/api/users/${userId}`;
+      // capture the session and the submitted values: the form may change
+      // (or the session may be replaced) while the request is in flight
+      const sessionToken = this.auth.token;
+      const submitted = { id: this.user.id, name: this.user.name, email: this.user.email };
       api.patch(url,
           {
-            name: this.user.name,
-            email: this.user.email
+            name: submitted.name,
+            email: submitted.email
           })
           .then(() => {
-            // keep the shared session (navbar greeting, home page) in sync
-            this.auth.updateUser({ id: this.user.id, name: this.user.name, email: this.user.email })
+            // only the session that submitted the edit may update the
+            // shared identity - never write A's profile under B's session
+            if (this.auth.token === sessionToken) {
+              this.auth.updateUser(submitted);
+            }
             alert("User updated!")
           })
           .catch(error => {
@@ -107,17 +114,34 @@ export default {
       if (confirm("Do you really want to delete?")) {
         const userId = this.$route.params.id;
         const url = `/api/users/${userId}`;
+        // bind the deletion to the session that requested it
+        const sessionToken = this.auth.token;
         api.delete(url)
             .then(() => {
               alert("User deleted")
-              // the account no longer exists - retire its session and
-              // return to the login page
-              this.auth.logout()
-              this.$router.push("/login")
+              if (this.auth.token === sessionToken) {
+                // the deleted account is still the current session - retire it
+                this.auth.logout();
+                this.$router.push("/login");
+              } else {
+                // another session took over while the request was in flight
+                this.$router.push("/");
+              }
             })
             .catch(function (error) {
               console.log(error)
             });
+      }
+    }
+  },
+  watch: {
+    // react to session changes from other tabs: this route belongs to the
+    // previous session's account, so a replacement returns to the profile
+    "auth.token"(token) {
+      if (!token) {
+        this.$router.push("/login");
+      } else {
+        this.$router.push("/users");
       }
     }
   }

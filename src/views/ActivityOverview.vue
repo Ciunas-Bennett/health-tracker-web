@@ -21,14 +21,29 @@ export default {
     activities: [],
   }),
   created() {
-    api.get("/api/activities")
-        .then(res => this.activities = res.data)
-        .catch(error => {
-          // The API returns 404 when there are no activities, which is not a failure for this page
-          if (!error.response || error.response.status !== 404) {
-            alert("Error while fetching activities");
-          }
-        });
+    this.fetchActivities();
+  },
+  methods: {
+    fetchActivities: function () {
+      api.get("/api/activities")
+          .then(res => this.activities = res.data)
+          .catch(error => {
+            // The API returns 404 when there are no activities, which is not a failure for this page
+            if (!error.response || error.response.status !== 404) {
+              alert("Error while fetching activities");
+            }
+          });
+    }
+  },
+  watch: {
+    // react to session changes from other tabs
+    "auth.token"(token) {
+      if (!token) {
+        this.$router.push("/login");
+      } else {
+        this.fetchActivities();
+      }
+    }
   }
 };
 </script>
