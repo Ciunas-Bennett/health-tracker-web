@@ -5,7 +5,8 @@
         <div class="row">
           <div class="col-6">Your Goals</div>
           <div class="col text-end">
-            <button class="btn btn-info btn-simple btn-link" @click="showForm = !showForm">
+            <button class="btn btn-info btn-simple btn-link" aria-label="Add goal"
+                    @click="showForm = !showForm">
               <i class="fa fa-plus" aria-hidden="true"></i>
             </button>
           </div>
@@ -15,27 +16,27 @@
         <form @submit.prevent="addGoal">
           <div class="row mb-3">
             <div class="col">
-              <label class="form-label">Measure</label>
-              <select class="form-select" v-model="formData.measure" required>
+              <label class="form-label" for="new-goal-measure">Measure</label>
+              <select id="new-goal-measure" class="form-select" v-model="formData.measure" required>
                 <option value="DURATION">Duration (minutes)</option>
                 <option value="CALORIES">Calories</option>
                 <option value="COUNT">Activity count</option>
               </select>
             </div>
             <div class="col">
-              <label class="form-label">Target</label>
-              <input type="number" class="form-control" v-model.number="formData.target"
+              <label class="form-label" for="new-goal-target">Target</label>
+              <input id="new-goal-target" type="number" class="form-control" v-model.number="formData.target"
                      min="0.1" step="any" required placeholder="e.g. 300" />
             </div>
           </div>
           <div class="row mb-3">
             <div class="col">
-              <label class="form-label">Start</label>
-              <input type="datetime-local" class="form-control" v-model="formData.started" required />
+              <label class="form-label" for="new-goal-start">Start</label>
+              <input id="new-goal-start" type="datetime-local" class="form-control" v-model="formData.started" required />
             </div>
             <div class="col">
-              <label class="form-label">End</label>
-              <input type="datetime-local" class="form-control" v-model="formData.ended" required />
+              <label class="form-label" for="new-goal-end">End</label>
+              <input id="new-goal-end" type="datetime-local" class="form-control" v-model="formData.ended" required />
             </div>
           </div>
           <p v-if="error" class="text-danger mb-2">{{ error }}</p>
@@ -117,22 +118,24 @@ export default {
           });
     },
     addGoal: async function () {
+      if (this.busy) return;
       this.busy = true;
       this.error = "";
+      const epochAtSubmit = this.auth.sessionEpoch;
+      const draft = { ...this.formData };
       try {
-        await api.post("/api/goals", {
-          measure: this.formData.measure,
-          target: this.formData.target,
-          started: this.formData.started,
-          ended: this.formData.ended,
-        });
+        await api.post("/api/goals", draft);
+        if (epochAtSubmit !== this.auth.sessionEpoch) return;
         this.showForm = false;
         this.formData = { measure: "DURATION", target: null, started: "", ended: "" };
         this.fetchGoals();
       } catch (err) {
+        if (epochAtSubmit !== this.auth.sessionEpoch) return;
         this.error = (err.response && err.response.data && err.response.data.message) || "Could not add goal";
       } finally {
-        this.busy = false;
+        if (epochAtSubmit === this.auth.sessionEpoch) {
+          this.busy = false;
+        }
       }
     },
     deleteGoal: function (goal) {
@@ -159,7 +162,12 @@ export default {
   },
   watch: {
     "auth.token"(token) {
+      // clear all session-owned state including the creation draft
       this.goals = [];
+      this.formData = { measure: "DURATION", target: null, started: "", ended: "" };
+      this.showForm = false;
+      this.error = "";
+      this.busy = false;
       if (!token) {
         this.$router.push("/login");
       } else {
