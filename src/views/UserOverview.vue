@@ -3,33 +3,15 @@
     <div class="card-header">
       <div class="row">
         <div class="col-6">
-          Users
-        </div>
-        <div class="col text-end">
-          <button id="add-button" rel="tooltip" title="Add"
-                  class="btn btn-info btn-simple btn-link"
-                  @click="hideForm =!hideForm">
-            <i class="fa fa-plus" aria-hidden="true"></i>
-          </button>
+          Your Profile
         </div>
       </div>
     </div>
-    <div class="card-body" :class="{ 'd-none': hideForm}">
-      <form id="addUser">
-        <div class="input-group mb-3">
-          <div class="input-group-prepend">
-            <span class="input-group-text" id="input-user-name">Name</span>
-          </div>
-          <input type="text" class="form-control" v-model="formData.name" name="name" placeholder="Name"/>
-        </div>
-        <div class="input-group mb-3">
-          <div class="input-group-prepend">
-            <span class="input-group-text" id="input-user-email">Email</span>
-          </div>
-          <input type="email" class="form-control" v-model="formData.email" name="email" placeholder="Email"/>
-        </div>
-      </form>
-      <button id="add-user-button" rel="tooltip" title="Update" class="btn btn-info btn-simple btn-link" @click="addUser()">Add User</button>
+    <div class="card-body">
+      <p class="mb-0">
+        This is your account. Registration of new accounts happens on the
+        <router-link to="/register">register page</router-link>.
+      </p>
     </div>
   </div>
   <div class="list-group list-group-flush">
@@ -60,46 +42,30 @@ export default {
   name: "UserOverview",
   data: () => ({
     users: [],
-    formData: { name: "", email: "" },
-    hideForm: true,
   }),
   created() {
     this.fetchUsers();
   },
   methods: {
     fetchUsers: function () {
+      // the API returns only the authenticated user
       api.get("/api/users")
           .then(res => this.users = res.data)
-          .catch(() => alert("Error while fetching users"));
+          .catch(() => alert("Error while fetching your profile"));
     },
     deleteUser: function (user, index) {
-      if (confirm('Are you sure you want to delete this user? This action cannot be undone.', 'Warning')) {
-        //user confirmed delete
+      if (confirm('Are you sure you want to delete your account? This action cannot be undone.', 'Warning')) {
         const userId = user.id;
         const url = `/api/users/${userId}`;
         api.delete(url)
-            .then(response =>
-                //delete from the local state so Vue will reload list automatically
-                this.users.splice(index, 1).push(response.data))
+            .then(() => {
+              // remove from local state so the list updates
+              this.users.splice(index, 1)
+            })
             .catch(function (error) {
               console.log(error)
             });
       }
-    },
-    addUser: function () {
-      const url = `/api/users`;
-      api.post(url,
-          {
-            name: this.formData.name,
-            email: this.formData.email
-          })
-          .then(response => {
-            this.users.push(response.data)
-            this.hideForm = true;
-          })
-          .catch(error => {
-            console.log(error)
-          })
     }
   }
 };
