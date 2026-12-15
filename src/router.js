@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { readPersistedSession } from "./session";
 import HomePage from "./views/HomePage.vue";
 import LoginView from "./views/LoginView.vue";
 import RegisterView from "./views/RegisterView.vue";
@@ -21,11 +22,12 @@ const router = createRouter({
 });
 
 // auth guard: every page except the login and register pages requires a
-// token, and signed-in users are sent away from the auth pages
+// session, and signed-in users are sent away from the auth pages.
+// The read is exception-safe: blocked storage reads as no session.
 router.beforeEach((to) => {
   const publicPages = ["/login", "/register"];
   const authRequired = !publicPages.includes(to.path);
-  const loggedIn = localStorage.getItem("token") !== null;
+  const loggedIn = readPersistedSession().token !== null;
   if (authRequired && !loggedIn) {
     return "/login";
   }
