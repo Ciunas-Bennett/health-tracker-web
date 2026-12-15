@@ -11,7 +11,8 @@
           <span :class="statusClass(goal.status)" class="badge ms-2">{{ goal.status }}</span>
         </div>
         <div class="col text-end">
-          <button class="btn btn-info btn-simple btn-link" title="Save" @click="updateGoal()">
+          <button class="btn btn-info btn-simple btn-link" title="Save" @click="updateGoal()"
+                  :disabled="busy">
             <i class="far fa-save" aria-hidden="true"></i>
           </button>
           <button class="btn btn-info btn-simple btn-link" title="Delete" @click="deleteGoal()">
@@ -24,27 +25,27 @@
       <form>
         <div class="row mb-3">
           <div class="col">
-            <label class="form-label">Measure</label>
-            <select class="form-select" v-model="goal.measure">
+            <label class="form-label" for="goal-measure">Measure</label>
+            <select id="goal-measure" class="form-select" v-model="goal.measure">
               <option value="DURATION">Duration (minutes)</option>
               <option value="CALORIES">Calories</option>
               <option value="COUNT">Activity count</option>
             </select>
           </div>
           <div class="col">
-            <label class="form-label">Target</label>
-            <input type="number" class="form-control" v-model.number="goal.target"
+            <label class="form-label" for="goal-target">Target</label>
+            <input id="goal-target" type="number" class="form-control" v-model.number="goal.target"
                    min="0.1" step="any" />
           </div>
         </div>
         <div class="row mb-3">
           <div class="col">
-            <label class="form-label">Start</label>
-            <input type="datetime-local" class="form-control" v-model="goal.started" />
+            <label class="form-label" for="goal-start">Start</label>
+            <input id="goal-start" type="datetime-local" class="form-control" v-model="goal.started" />
           </div>
           <div class="col">
-            <label class="form-label">End</label>
-            <input type="datetime-local" class="form-control" v-model="goal.ended" />
+            <label class="form-label" for="goal-end">End</label>
+            <input id="goal-end" type="datetime-local" class="form-control" v-model="goal.ended" />
           </div>
         </div>
       </form>
@@ -67,17 +68,21 @@ export default {
     goal: null,
     notFound: false,
     error: "",
+    busy: false,
   }),
   created() {
     this.fetchGoal();
   },
   methods: {
     fetchGoal: function () {
+      this.goal = null;
+      this.notFound = false;
+      this.error = "";
       const goalId = this.$route.params.id;
       const sessionToken = this.auth.token;
       api.get(`/api/goals/${goalId}`)
           .then(res => {
-            if (this.auth.token === sessionToken) {
+            if (this.auth.token === sessionToken && this.$route.params.id === goalId) {
               this.goal = res.data;
             }
           })
@@ -93,6 +98,9 @@ export default {
           });
     },
     updateGoal: function () {
+      if (this.busy) return;
+      this.busy = true;
+      this.error = "";
       const goalId = this.$route.params.id;
       const sessionToken = this.auth.token;
       const submitted = { ...this.goal };
@@ -108,7 +116,12 @@ export default {
             }
           })
           .catch(error => {
-            this.error = (error.response && error.response.data && error.response.data.message) || "Update failed";
+            if (this.auth.token === sessionToken) {
+              this.error = (error.response && error.response.data && error.response.data.message) || "Update failed";
+            }
+          })
+          .finally(() => {
+            this.busy = false;
           });
     },
     deleteGoal: function () {
@@ -128,9 +141,14 @@ export default {
     },
   },
   watch: {
+    // refetch when the route changes to a different goal
+    "$route.params.id"() {
+      this.fetchGoal();
+    },
     "auth.token"(token) {
       this.goal = null;
       this.notFound = false;
+      this.error = "";
       if (!token) {
         this.$router.push("/login");
       } else {
