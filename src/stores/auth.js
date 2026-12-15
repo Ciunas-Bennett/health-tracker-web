@@ -2,13 +2,30 @@ import { defineStore } from "pinia";
 import api from "../api";
 
 /**
+ * Reads the persisted user, recovering from malformed data: the auth store
+ * is created on every route (App.vue setup), so a JSON.parse throw here
+ * would break the whole app, including the login page. A corrupted session
+ * is discarded and an anonymous state restored instead.
+ */
+function readPersistedUser() {
+  try {
+    return JSON.parse(localStorage.getItem("user") || "null");
+  } catch (error) {
+    console.warn("Discarding malformed persisted user:", error);
+    localStorage.removeItem("user");
+    localStorage.removeItem("token");
+    return null;
+  }
+}
+
+/**
  * Authentication state: the JWT and the authenticated user, persisted in
  * localStorage so a page reload keeps the session.
  */
 export const useAuthStore = defineStore("auth", {
   state: () => ({
     token: localStorage.getItem("token") || null,
-    user: JSON.parse(localStorage.getItem("user") || "null"),
+    user: readPersistedUser(),
   }),
   getters: {
     isAuthenticated: (state) => state.token !== null,
