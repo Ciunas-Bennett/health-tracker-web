@@ -53,10 +53,20 @@ export default {
   },
   methods: {
     fetchUsers: function () {
-      // the API returns only the authenticated user
+      // bind the response to the session that requested it
+      const sessionToken = this.auth.token;
       api.get("/api/users")
-          .then(res => this.users = res.data)
-          .catch(() => alert("Error while fetching your profile"));
+          .then(res => {
+            if (this.auth.token === sessionToken) {
+              this.users = res.data;
+            }
+          })
+          .catch(error => {
+            if (this.auth.token !== sessionToken) {
+              return;
+            }
+            alert("Error while fetching your profile");
+          });
     },
     deleteUser: function (user) {
       if (confirm('Are you sure you want to delete your account? This action cannot be undone.', 'Warning')) {
@@ -69,10 +79,8 @@ export default {
                 // the deleted account is still the current session - retire it
                 this.auth.logout();
                 this.$router.push("/login");
-              } else {
-                // another session took over while the request was in flight
-                this.$router.push("/");
               }
+              // a replacement session owns this tab now - leave its navigation alone
             })
             .catch(function (error) {
               console.log(error)
@@ -81,9 +89,10 @@ export default {
     }
   },
   watch: {
-    // react to session changes from other tabs: no session means the guard
-    // takes over, a replacement session refetches this view's data
+    // react to session changes from other tabs: clear session-bound data
+    // immediately, then refetch if still signed in
     "auth.token"(token) {
+      this.users = [];
       if (!token) {
         this.$router.push("/login");
       } else {

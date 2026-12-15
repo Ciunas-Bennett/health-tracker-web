@@ -23,29 +23,49 @@
 
 <script>
 import api from "../api";
+import { useAuthStore } from "../stores/auth";
 
 export default {
   name: "ActivityDetail",
+  setup() {
+    const auth = useAuthStore();
+    return { auth };
+  },
   data: () => ({
     activity: null,
     notFound: false
   }),
   created() {
-    const activityId = this.$route.params.id;
-    api.get(`/api/activities/${activityId}`)
-        .then(res => this.activity = res.data)
-        .catch(error => {
-          if (error.response && error.response.status === 404) {
-            this.notFound = true;
-          } else {
-            alert("Error while fetching activity " + activityId);
-          }
-        });
+    this.fetchActivity();
+  },
+  methods: {
+    fetchActivity: function () {
+      const activityId = this.$route.params.id;
+      const sessionToken = this.auth.token;
+      api.get(`/api/activities/${activityId}`)
+          .then(res => {
+            if (this.auth.token === sessionToken) {
+              this.activity = res.data;
+            }
+          })
+          .catch(error => {
+            if (this.auth.token !== sessionToken) {
+              return;
+            }
+            if (error.response && error.response.status === 404) {
+              this.notFound = true;
+            } else {
+              alert("Error while fetching activity " + activityId);
+            }
+          });
+    }
   },
   watch: {
     // react to session changes from other tabs: this detail belongs to the
     // previous session's data, so a replacement returns to the list
     "auth.token"(token) {
+      this.activity = null;
+      this.notFound = false;
       if (!token) {
         this.$router.push("/login");
       } else {

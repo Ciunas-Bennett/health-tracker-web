@@ -123,10 +123,8 @@ export default {
                 // the deleted account is still the current session - retire it
                 this.auth.logout();
                 this.$router.push("/login");
-              } else {
-                // another session took over while the request was in flight
-                this.$router.push("/");
               }
+              // a replacement session owns this tab now - leave its navigation alone
             })
             .catch(function (error) {
               console.log(error)

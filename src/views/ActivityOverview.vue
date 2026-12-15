@@ -14,9 +14,14 @@
 
 <script>
 import api from "../api";
+import { useAuthStore } from "../stores/auth";
 
 export default {
   name: "ActivityOverview",
+  setup() {
+    const auth = useAuthStore();
+    return { auth };
+  },
   data: () => ({
     activities: [],
   }),
@@ -25,9 +30,19 @@ export default {
   },
   methods: {
     fetchActivities: function () {
+      // bind the response to the session that requested it: a late reply
+      // must not overwrite a replacement session's data
+      const sessionToken = this.auth.token;
       api.get("/api/activities")
-          .then(res => this.activities = res.data)
+          .then(res => {
+            if (this.auth.token === sessionToken) {
+              this.activities = res.data;
+            }
+          })
           .catch(error => {
+            if (this.auth.token !== sessionToken) {
+              return;
+            }
             // The API returns 404 when there are no activities, which is not a failure for this page
             if (!error.response || error.response.status !== 404) {
               alert("Error while fetching activities");
@@ -38,6 +53,7 @@ export default {
   watch: {
     // react to session changes from other tabs
     "auth.token"(token) {
+      this.activities = [];
       if (!token) {
         this.$router.push("/login");
       } else {

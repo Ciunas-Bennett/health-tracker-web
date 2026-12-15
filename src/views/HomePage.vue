@@ -40,10 +40,20 @@ export default {
   },
   methods: {
     fetchActivities: function () {
-      // the API returns 404 when the user has no activities yet - not an error
+      // bind the response to the session that requested it: a late reply
+      // must not overwrite a replacement session's count
+      const sessionToken = this.auth.token;
       api.get("/api/activities")
-          .then(res => this.activities = res.data)
+          .then(res => {
+            if (this.auth.token === sessionToken) {
+              this.activities = res.data;
+            }
+          })
           .catch(error => {
+            if (this.auth.token !== sessionToken) {
+              return;
+            }
+            // the API returns 404 when the user has no activities yet - not an error
             if (error.response && error.response.status === 404) {
               this.activities = [];
             } else {
@@ -53,8 +63,10 @@ export default {
     }
   },
   watch: {
-    // react to session changes from other tabs
+    // react to session changes from other tabs: clear session-bound data
+    // immediately, then refetch if still signed in
     "auth.token"(token) {
+      this.activities = [];
       if (!token) {
         this.$router.push("/login");
       } else {
