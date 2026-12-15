@@ -1,7 +1,7 @@
 <template>
   <div v-if="noUserFound">
     <p> We're sorry, we were not able to retrieve this user.</p>
-    <p> View <router-link to="/users">all users</router-link>.</p>
+    <p> View <router-link to="/users">your profile</router-link>.</p>
   </div>
   <div class="card bg-light mb-3" v-if="!noUserFound">
     <div class="card-header">
@@ -57,9 +57,14 @@
 
 <script>
 import api from "../api";
+import { useAuthStore } from "../stores/auth";
 
 export default {
   name: "UserProfile",
+  setup() {
+    const auth = useAuthStore();
+    return { auth };
+  },
   data: () => ({
     user: null,
     noUserFound: false,
@@ -89,22 +94,26 @@ export default {
             name: this.user.name,
             email: this.user.email
           })
-          .then(response =>
-              this.user.push(response.data))
+          .then(() => {
+            // keep the shared session (navbar greeting, home page) in sync
+            this.auth.updateUser({ id: this.user.id, name: this.user.name, email: this.user.email })
+            alert("User updated!")
+          })
           .catch(error => {
             console.log(error)
           })
-      alert("User updated!")
     },
     deleteUser: function () {
       if (confirm("Do you really want to delete?")) {
         const userId = this.$route.params.id;
         const url = `/api/users/${userId}`;
         api.delete(url)
-            .then(response => {
+            .then(() => {
               alert("User deleted")
-              //display the users list
-              this.$router.push('/users');
+              // the account no longer exists - retire its session and
+              // return to the login page
+              this.auth.logout()
+              this.$router.push("/login")
             })
             .catch(function (error) {
               console.log(error)

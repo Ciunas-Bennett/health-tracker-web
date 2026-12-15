@@ -16,12 +16,21 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// an expired or revoked token clears the session and reloads, so the
-// router guard bounces to the login page
+// A 401 ends the session - but only when it belongs to the current one:
+// the response may be for a stale request sent before a re-login (its
+// token differs from the stored one), and auth endpoints legitimately
+// return 401 for wrong credentials while signed in. Clearing storage and
+// reloading lets the router guard bounce to the login page.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401 && localStorage.getItem("token")) {
+    const failedWithCurrentToken =
+      error.config &&
+      error.config.headers &&
+      error.config.headers.Authorization === `Bearer ${localStorage.getItem("token")}`;
+    const isAuthEndpoint = error.config && String(error.config.url).includes("/api/auth/");
+    if (error.response && error.response.status === 401 &&
+        localStorage.getItem("token") && failedWithCurrentToken && !isAuthEndpoint) {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
       window.location.reload();
