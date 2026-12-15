@@ -52,7 +52,13 @@ export default {
         await useAuthStore().register(this.name, this.email, this.password);
         this.$router.push("/");
       } catch (err) {
-        this.error = (err.response && err.response.data && err.response.data.message) || "Registration failed";
+        if (err.response && err.response.status === 401) {
+          // the account was created but the automatic login failed -
+          // sign in manually instead of retrying the registration
+          this.$router.push("/login");
+        } else {
+          this.error = (err.response && err.response.data && err.response.data.message) || "Registration failed";
+        }
       } finally {
         this.busy = false;
       }

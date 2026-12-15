@@ -37,9 +37,14 @@
 
 <script>
 import api from "../api";
+import { useAuthStore } from "../stores/auth";
 
 export default {
   name: "UserOverview",
+  setup() {
+    const auth = useAuthStore();
+    return { auth };
+  },
   data: () => ({
     users: [],
   }),
@@ -53,14 +58,15 @@ export default {
           .then(res => this.users = res.data)
           .catch(() => alert("Error while fetching your profile"));
     },
-    deleteUser: function (user, index) {
+    deleteUser: function (user) {
       if (confirm('Are you sure you want to delete your account? This action cannot be undone.', 'Warning')) {
-        const userId = user.id;
-        const url = `/api/users/${userId}`;
+        const url = `/api/users/${user.id}`;
         api.delete(url)
             .then(() => {
-              // remove from local state so the list updates
-              this.users.splice(index, 1)
+              // the account no longer exists - retire its session and
+              // return to the login page
+              this.auth.logout()
+              this.$router.push("/login")
             })
             .catch(function (error) {
               console.log(error)
