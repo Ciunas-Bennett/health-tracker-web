@@ -1,0 +1,9 @@
+# CodeRabbit configuration
+# Docs: https://docs.coderabbit.ai/reference/configuration
+language: en-US
+
+reviews:
+  # Build output and dependencies stay out of AI review
+  path_filters:
+    - "!node_modules/**"
+    - "!dist/**"
