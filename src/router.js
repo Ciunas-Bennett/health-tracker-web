@@ -8,6 +8,9 @@ import UserProfile from "./views/UserProfile.vue";
 import ActivityOverview from "./views/ActivityOverview.vue";
 import ActivityDetail from "./views/ActivityDetail.vue";
 
+import GoalOverview from "./views/GoalOverview.vue";
+import GoalDetail from "./views/GoalDetail.vue";
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -18,6 +21,8 @@ const router = createRouter({
     { path: "/users/:id", name: "user-profile", component: UserProfile },
     { path: "/activities", name: "activities", component: ActivityOverview },
     { path: "/activities/:id", name: "activity-detail", component: ActivityDetail },
+    { path: "/goals", name: "goals", component: GoalOverview },
+    { path: "/goals/:id", name: "goal-detail", component: GoalDetail },
   ],
 });
 
