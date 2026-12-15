@@ -2,19 +2,28 @@ import { defineStore } from "pinia";
 import api from "../api";
 
 /**
- * Reads the persisted user, recovering from malformed data: the auth store
- * is created on every route (App.vue setup), so a JSON.parse throw here
- * would break the whole app, including the login page. A corrupted session
- * is discarded and an anonymous state restored instead.
+ * Reads the complete persisted session and validates it as a whole. The auth
+ * store is created on every route (App.vue setup), so a JSON.parse throw
+ * here would break the whole app, including the login page. A corrupted or
+ * half-present session is discarded, restoring the anonymous state; valid
+ * sessions are preserved unchanged.
  */
-function readPersistedUser() {
+function readPersistedSession() {
+  const token = localStorage.getItem("token");
   try {
-    return JSON.parse(localStorage.getItem("user") || "null");
+    const user = JSON.parse(localStorage.getItem("user") || "null");
+    if ((token === null) !== (user === null)) {
+      // half a session is no session
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      return { token: null, user: null };
+    }
+    return { token, user };
   } catch (error) {
-    console.warn("Discarding malformed persisted user:", error);
-    localStorage.removeItem("user");
+    console.warn("Discarding malformed persisted session:", error);
     localStorage.removeItem("token");
-    return null;
+    localStorage.removeItem("user");
+    return { token: null, user: null };
   }
 }
 
@@ -23,33 +32,37 @@ function readPersistedUser() {
  * localStorage so a page reload keeps the session.
  *
  * Session lifecycle guards:
- * - a session epoch stops a login that started before a logout from
- *   committing its session afterwards
+ * - a session epoch stops authentication that started before a logout (or
+ *   before another tab replaced the session) from committing its session
+ *   afterwards; register captures the epoch before its request so a logout
+ *   during registration also invalidates the automatic login that follows
  * - a storage listener keeps this tab's state in sync when another tab
- *   signs in or out
+ *   signs in or out, and advances the epoch on any such change
  */
 export const useAuthStore = defineStore("auth", {
   state: () => ({
-    token: localStorage.getItem("token") || null,
-    user: readPersistedUser(),
+    ...readPersistedSession(),
     sessionEpoch: 0,
   }),
   getters: {
     isAuthenticated: (state) => state.token !== null,
   },
   actions: {
-    async login(email, password) {
-      const epochAtStart = this.sessionEpoch;
+    async login(email, password, epochAtStart = this.sessionEpoch) {
       const response = await api.post("/api/auth/login", { email, password });
       if (epochAtStart !== this.sessionEpoch) {
-        // a logout happened while logging in - do not resurrect the session
+        // a logout or session replacement happened while logging in -
+        // do not commit a session the user has since cancelled or replaced
         return;
       }
       this.setSession(response.data.token, response.data.user);
     },
     async register(name, email, password) {
+      // capture the generation before the request: a logout during
+      // registration must also invalidate the automatic login that follows
+      const epochAtStart = this.sessionEpoch;
       await api.post("/api/auth/register", { name, email, password });
-      await this.login(email, password);
+      await this.login(email, password, epochAtStart);
     },
     setSession(token, user) {
       this.token = token;
@@ -69,10 +82,18 @@ export const useAuthStore = defineStore("auth", {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
     },
-    /** Re-reads localStorage (called when another tab changed the session). */
+    /**
+     * Re-reads localStorage (called when another tab changed the session).
+     * Any change advances the epoch, so authentication pending in this tab
+     * cannot overwrite the session the other tab established.
+     */
     refreshFromStorage() {
-      this.token = localStorage.getItem("token") || null;
-      this.user = readPersistedUser();
+      const session = readPersistedSession();
+      if (session.token !== this.token) {
+        this.sessionEpoch += 1;
+      }
+      this.token = session.token;
+      this.user = session.user;
     },
   },
 });

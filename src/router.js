@@ -20,13 +20,17 @@ const router = createRouter({
   ],
 });
 
-// auth guard: every page except the login and register pages requires a token
+// auth guard: every page except the login and register pages requires a
+// token, and signed-in users are sent away from the auth pages
 router.beforeEach((to) => {
   const publicPages = ["/login", "/register"];
   const authRequired = !publicPages.includes(to.path);
   const loggedIn = localStorage.getItem("token") !== null;
   if (authRequired && !loggedIn) {
     return "/login";
+  }
+  if (!authRequired && loggedIn) {
+    return "/";
   }
 });
 

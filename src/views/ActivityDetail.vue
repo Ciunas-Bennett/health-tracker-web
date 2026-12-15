@@ -41,6 +41,17 @@ export default {
             alert("Error while fetching activity " + activityId);
           }
         });
+  },
+  watch: {
+    // react to session changes from other tabs: this detail belongs to the
+    // previous session's data, so a replacement returns to the list
+    "auth.token"(token) {
+      if (!token) {
+        this.$router.push("/login");
+      } else {
+        this.$router.push("/activities");
+      }
+    }
   }
 };
 </script>

@@ -36,16 +36,31 @@ export default {
     activities: []
   }),
   created() {
-    // the API returns 404 when the user has no activities yet - not an error
-    api.get("/api/activities")
-        .then(res => this.activities = res.data)
-        .catch(error => {
-          if (error.response && error.response.status === 404) {
-            this.activities = [];
-          } else {
-            alert("Error while fetching activities");
-          }
-        });
+    this.fetchActivities();
+  },
+  methods: {
+    fetchActivities: function () {
+      // the API returns 404 when the user has no activities yet - not an error
+      api.get("/api/activities")
+          .then(res => this.activities = res.data)
+          .catch(error => {
+            if (error.response && error.response.status === 404) {
+              this.activities = [];
+            } else {
+              alert("Error while fetching activities");
+            }
+          });
+    }
+  },
+  watch: {
+    // react to session changes from other tabs
+    "auth.token"(token) {
+      if (!token) {
+        this.$router.push("/login");
+      } else {
+        this.fetchActivities();
+      }
+    }
   }
 };
 </script>
