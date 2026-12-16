@@ -84,6 +84,7 @@ export default {
   },
   data: () => ({
     activities: [],
+    listSeq: 0,
     showForm: false,
     busy: false,
     error: "",
@@ -99,11 +100,14 @@ export default {
   },
   methods: {
     fetchActivities: function () {
-      // bind the response to the session that requested it
+      // bind the response to the session and refresh generation that
+      // requested it: a delayed list can neither cross sessions nor
+      // resurrect an activity deleted after the request started
       const sessionToken = this.auth.token;
+      const seq = ++this.listSeq;
       api.get("/api/activities")
           .then(res => {
-            if (this.auth.token === sessionToken) {
+            if (this.auth.token === sessionToken && seq === this.listSeq) {
               this.activities = res.data;
             }
           })
@@ -151,6 +155,9 @@ export default {
       api.delete(`/api/activities/${activity.id}`)
           .then(() => {
             if (this.auth.token === sessionToken) {
+              // invalidate any in-flight list fetch so the deleted
+              // activity cannot be restored by a stale response
+              this.listSeq += 1;
               this.activities = this.activities.filter(a => a.id !== activity.id);
             }
           })

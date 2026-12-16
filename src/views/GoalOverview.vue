@@ -88,6 +88,7 @@ export default {
   },
   data: () => ({
     goals: [],
+    listSeq: 0,
     showForm: false,
     busy: false,
     error: "",
@@ -103,10 +104,14 @@ export default {
   },
   methods: {
     fetchGoals: function () {
+      // bind the response to the session and refresh generation that
+      // requested it: a delayed list can neither cross sessions nor
+      // resurrect a goal deleted after the request started
       const sessionToken = this.auth.token;
+      const seq = ++this.listSeq;
       api.get("/api/goals")
           .then(res => {
-            if (this.auth.token === sessionToken) {
+            if (this.auth.token === sessionToken && seq === this.listSeq) {
               this.goals = res.data;
             }
           })
@@ -144,6 +149,9 @@ export default {
       api.delete(`/api/goals/${goal.id}`)
           .then(() => {
             if (this.auth.token === sessionToken) {
+              // invalidate any in-flight list fetch so the deleted goal
+              // cannot be restored by a stale response
+              this.listSeq += 1;
               this.goals = this.goals.filter(g => g.id !== goal.id);
             }
           })
