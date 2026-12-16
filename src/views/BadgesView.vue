@@ -63,12 +63,13 @@ export default {
   watch: {
     // a session change (login, logout, another tab) invalidates the rows
     "auth.token"() {
-      if (!this.auth.isAuthenticated) {
-        this.badges = [];
-        this.error = "";
-        return;
+      // another account's badges must never sit on screen while the
+      // replacement session's request is in flight (or if it fails)
+      this.badges = [];
+      this.error = "";
+      if (this.auth.isAuthenticated) {
+        this.fetchBadges();
       }
-      this.fetchBadges();
     },
   },
   methods: {
