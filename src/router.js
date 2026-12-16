@@ -10,6 +10,7 @@ import ActivityDetail from "./views/ActivityDetail.vue";
 
 import GoalOverview from "./views/GoalOverview.vue";
 import GoalDetail from "./views/GoalDetail.vue";
+import BadgesView from "./views/BadgesView.vue";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -23,6 +24,7 @@ const router = createRouter({
     { path: "/activities/:id", name: "activity-detail", component: ActivityDetail },
     { path: "/goals", name: "goals", component: GoalOverview },
     { path: "/goals/:id", name: "goal-detail", component: GoalDetail },
+    { path: "/badges", name: "badges", component: BadgesView },
   ],
 });
 
