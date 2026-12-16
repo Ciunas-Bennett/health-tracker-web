@@ -34,6 +34,7 @@
       </div>
       <div class="card-body chart-wrapper">
         <canvas ref="activityChart" aria-label="Activity duration per day" role="img"></canvas>
+        <p class="visually-hidden">{{ activityChartSummary }}</p>
       </div>
     </div>
 
@@ -53,6 +54,7 @@
         </p>
         <div v-else class="chart-wrapper">
           <canvas ref="goalChart" aria-label="Cumulative progress against the required pace" role="img"></canvas>
+          <p class="visually-hidden">{{ goalChartSummary }}</p>
         </div>
       </div>
     </div>
@@ -66,6 +68,8 @@ import { useAuthStore } from "../stores/auth";
 
 Chart.register(...registerables);
 
+const MAX_PREDICTION_PADDING_DAYS = 365;
+
 export default {
   name: "HomePage",
   setup() {
@@ -78,6 +82,8 @@ export default {
     days: 30,
     selectedGoalId: null,
     isUnmounted: false,
+    activityChartSummary: "",
+    goalChartSummary: "",
   }),
   created() {
     this.fetchActivities();
@@ -130,6 +136,10 @@ export default {
     fetchActivityTimeline: function () {
       const sessionToken = this.auth.token;
       const days = this.days;
+      // clear the old chart so a failed request cannot leave stale data
+      // under a newly selected period
+      this.destroyActivityChart();
+      this.activityChartSummary = "";
       api.get(`/api/timeline/activities?days=${days}`)
           .then(res => {
             if (this.isUnmounted || this.auth.token !== sessionToken || days !== this.days) return;
@@ -145,6 +155,10 @@ export default {
       const sessionToken = this.auth.token;
       const goalId = this.selectedGoalId;
       if (!goalId) return;
+      // clear the old chart so a failed request cannot leave the previous
+      // selection's data visible under the new selection
+      this.destroyGoalChart();
+      this.goalChartSummary = "";
       Promise.all([
         api.get(`/api/goals/${goalId}/timeline`),
         api.get(`/api/goals/${goalId}/progress`),
@@ -185,6 +199,10 @@ export default {
           scales: { y: { beginAtZero: true } },
         },
       });
+      const total = durations.reduce((sum, value) => sum + value, 0);
+      this.activityChartSummary =
+        `Bar chart: activity duration per day over the last ${this.days} days, ` +
+        `${Math.round(total * 10) / 10} minutes in total.`;
     },
     renderGoalChart: function (timeline, progress) {
       const labels = timeline.points.map(point => point.date);
@@ -224,6 +242,14 @@ export default {
           scales: { y: { beginAtZero: true } },
         },
       });
+      const lastPoint = timeline.points[timeline.points.length - 1];
+      const completion = progress.predictedCompletion
+        ? `predicted completion ${new Date(progress.predictedCompletion).toLocaleDateString()}`
+        : "no completion prediction";
+      this.goalChartSummary =
+        `Line chart: ${timeline.measure} goal, target ${timeline.target}, ` +
+        `achieved ${lastPoint.cumulativeAchieved}, required pace ${lastPoint.cumulativeRequired}, ` +
+        `${completion}.`;
     },
     /**
      * A dashed segment from today's achieved total to the predicted
@@ -244,25 +270,45 @@ export default {
       predicted[startIndex] = achieved[startIndex];
       const predictionDate = new Date(progress.predictedCompletion).toISOString().slice(0, 10);
       const endIndex = labels.indexOf(predictionDate);
-      if (endIndex === -1) {
-        labels.push(predictionDate);
+      if (endIndex !== -1) {
+        predicted[endIndex] = progress.target;
+        return predicted;
+      }
+      // insert the intervening dates so the category axis keeps elapsed-time
+      // spacing between the last recorded day and the prediction (capped)
+      let cursor = new Date(labels[labels.length - 1] + "T00:00:00Z");
+      let padding = 0;
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+      while (cursor.toISOString().slice(0, 10) < predictionDate &&
+             padding < MAX_PREDICTION_PADDING_DAYS) {
+        labels.push(cursor.toISOString().slice(0, 10));
         achieved.push(null);
         required.push(null);
-        predicted.push(progress.target);
-      } else {
-        predicted[endIndex] = progress.target;
+        predicted.push(null);
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+        padding += 1;
       }
+      labels.push(predictionDate);
+      achieved.push(null);
+      required.push(null);
+      predicted.push(progress.target);
       return predicted;
     },
-    destroyCharts: function () {
+    destroyActivityChart: function () {
       if (this.activityChartInstance) {
         this.activityChartInstance.destroy();
         this.activityChartInstance = null;
       }
+    },
+    destroyGoalChart: function () {
       if (this.goalChartInstance) {
         this.goalChartInstance.destroy();
         this.goalChartInstance = null;
       }
+    },
+    destroyCharts: function () {
+      this.destroyActivityChart();
+      this.destroyGoalChart();
     },
   },
   watch: {
