@@ -21,6 +21,9 @@
             <li class="nav-item">
               <router-link class="nav-link" to="/goals">Goals</router-link>
             </li>
+            <li class="nav-item">
+              <router-link class="nav-link" to="/badges">Badges</router-link>
+            </li>
           </ul>
           <ul class="navbar-nav ms-auto">
             <li v-if="auth.isAuthenticated" class="nav-item">
