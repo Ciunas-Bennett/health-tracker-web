@@ -99,6 +99,7 @@ export default {
   data: () => ({
     goal: null,
     progress: null,
+    progressSeq: 0,
     notFound: false,
     error: "",
     busy: false,
@@ -133,9 +134,14 @@ export default {
           });
     },
     fetchProgress: function (goalId, sessionToken) {
+      // generation guard: a slow, older response must not overwrite a
+      // progress fetched after a later save
+      const seq = ++this.progressSeq;
       api.get(`/api/goals/${goalId}/progress`)
           .then(res => {
-            if (this.auth.token === sessionToken && this.$route.params.id === goalId) {
+            if (this.auth.token === sessionToken &&
+                this.$route.params.id === goalId &&
+                seq === this.progressSeq) {
               this.progress = res.data;
             }
           })
@@ -159,7 +165,9 @@ export default {
           .then(() => {
             if (this.auth.token === sessionToken) {
               alert("Goal updated!");
-              this.fetchGoal();
+              // refresh only the progress: refetching the whole goal would
+              // replace the draft and discard edits made during the save
+              this.fetchProgress(goalId, sessionToken);
             }
           })
           .catch(error => {
