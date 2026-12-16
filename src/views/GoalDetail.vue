@@ -50,6 +50,38 @@
         </div>
       </form>
       <p v-if="error" class="text-danger">{{ error }}</p>
+
+      <!-- Live progress, recomputed by the API from current activity data -->
+      <div v-if="progress" class="border-top pt-3 mt-3">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <strong>Progress</strong>
+          <span :class="progress.onTrack ? 'badge bg-success' : 'badge bg-warning text-dark'">
+            {{ progress.onTrack ? "On track"
+               : (progress.period === "EXPIRED" ? "Period ended" : "Behind") }}
+          </span>
+        </div>
+        <div class="progress mb-2" role="progressbar"
+             :aria-valuenow="Math.round(progress.percentComplete)" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar" :style="{ width: barWidth(progress.percentComplete) }"></div>
+        </div>
+        <div class="row small text-muted">
+          <div class="col">
+            <div><strong>{{ round(progress.percentComplete) }}%</strong> complete</div>
+            <div>{{ round(progress.achieved) }} of {{ round(progress.target) }} achieved</div>
+            <div>{{ round(progress.remaining) }} remaining</div>
+          </div>
+          <div class="col">
+            <div><strong>{{ round(progress.currentRatePerDay) }}</strong> per day so far</div>
+            <div v-if="progress.requiredRatePerDay !== null">
+              <strong>{{ round(progress.requiredRatePerDay) }}</strong> per day needed
+            </div>
+            <div v-if="progress.predictedCompletion">
+              Predicted completion: {{ formatDate(progress.predictedCompletion) }}
+            </div>
+            <div v-else-if="progress.remaining === 0">Target reached</div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -66,6 +98,7 @@ export default {
   },
   data: () => ({
     goal: null,
+    progress: null,
     notFound: false,
     error: "",
     busy: false,
@@ -76,6 +109,7 @@ export default {
   methods: {
     fetchGoal: function () {
       this.goal = null;
+      this.progress = null;
       this.notFound = false;
       this.error = "";
       const goalId = this.$route.params.id;
@@ -84,6 +118,7 @@ export default {
           .then(res => {
             if (this.auth.token === sessionToken && this.$route.params.id === goalId) {
               this.goal = res.data;
+              this.fetchProgress(goalId, sessionToken);
             }
           })
           .catch(error => {
@@ -95,6 +130,17 @@ export default {
             } else {
               alert("Error while fetching goal");
             }
+          });
+    },
+    fetchProgress: function (goalId, sessionToken) {
+      api.get(`/api/goals/${goalId}/progress`)
+          .then(res => {
+            if (this.auth.token === sessionToken && this.$route.params.id === goalId) {
+              this.progress = res.data;
+            }
+          })
+          .catch(error => {
+            console.log("Could not fetch progress", error);
           });
     },
     updateGoal: function () {
@@ -113,6 +159,7 @@ export default {
           .then(() => {
             if (this.auth.token === sessionToken) {
               alert("Goal updated!");
+              this.fetchGoal();
             }
           })
           .catch(error => {
@@ -139,6 +186,15 @@ export default {
     statusClass: function (status) {
       return { ACTIVE: "bg-success", UPCOMING: "bg-info", EXPIRED: "bg-secondary" }[status] || "bg-secondary";
     },
+    barWidth: function (percent) {
+      return Math.min(100, Math.max(0, percent)).toFixed(1) + "%";
+    },
+    round: function (value) {
+      return Math.round(value * 10) / 10;
+    },
+    formatDate: function (iso) {
+      return new Date(iso).toLocaleDateString();
+    },
   },
   watch: {
     // refetch when the route changes to a different goal
@@ -147,6 +203,7 @@ export default {
     },
     "auth.token"(token) {
       this.goal = null;
+      this.progress = null;
       this.notFound = false;
       this.error = "";
       if (!token) {
