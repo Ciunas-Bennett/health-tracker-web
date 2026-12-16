@@ -77,6 +77,7 @@ export default {
     goals: [],
     days: 30,
     selectedGoalId: null,
+    isUnmounted: false,
   }),
   created() {
     this.fetchActivities();
@@ -88,6 +89,7 @@ export default {
     this.fetchActivityTimeline();
   },
   beforeUnmount() {
+    this.isUnmounted = true;
     this.destroyCharts();
   },
   methods: {
@@ -96,12 +98,11 @@ export default {
       const sessionToken = this.auth.token;
       api.get("/api/activities")
           .then(res => {
-            if (this.auth.token === sessionToken) {
-              this.activities = res.data;
-            }
+            if (this.isUnmounted || this.auth.token !== sessionToken) return;
+            this.activities = res.data;
           })
           .catch(error => {
-            if (this.auth.token !== sessionToken) return;
+            if (this.isUnmounted || this.auth.token !== sessionToken) return;
             if (error.response && error.response.status === 404) {
               this.activities = [];
             } else {
@@ -113,7 +114,7 @@ export default {
       const sessionToken = this.auth.token;
       api.get("/api/goals")
           .then(res => {
-            if (this.auth.token !== sessionToken) return;
+            if (this.isUnmounted || this.auth.token !== sessionToken) return;
             this.goals = res.data;
             if (this.goals.length > 0) {
               this.selectedGoalId = this.goals[0].id;
@@ -121,7 +122,7 @@ export default {
             }
           })
           .catch(() => {
-            if (this.auth.token === sessionToken) {
+            if (!this.isUnmounted && this.auth.token === sessionToken) {
               this.goals = [];
             }
           });
@@ -131,12 +132,11 @@ export default {
       const days = this.days;
       api.get(`/api/timeline/activities?days=${days}`)
           .then(res => {
-            if (this.auth.token === sessionToken && days === this.days) {
-              this.renderActivityChart(res.data);
-            }
+            if (this.isUnmounted || this.auth.token !== sessionToken || days !== this.days) return;
+            this.renderActivityChart(res.data);
           })
           .catch(error => {
-            if (this.auth.token === sessionToken) {
+            if (!this.isUnmounted && this.auth.token === sessionToken) {
               console.log("Could not fetch the activity timeline", error);
             }
           });
@@ -150,12 +150,11 @@ export default {
         api.get(`/api/goals/${goalId}/progress`),
       ])
           .then(([timelineResponse, progressResponse]) => {
-            if (this.auth.token === sessionToken && goalId === this.selectedGoalId) {
-              this.renderGoalChart(timelineResponse.data, progressResponse.data);
-            }
+            if (this.isUnmounted || this.auth.token !== sessionToken || goalId !== this.selectedGoalId) return;
+            this.renderGoalChart(timelineResponse.data, progressResponse.data);
           })
           .catch(error => {
-            if (this.auth.token === sessionToken) {
+            if (!this.isUnmounted && this.auth.token === sessionToken) {
               console.log("Could not fetch the goal chart data", error);
             }
           });
@@ -192,7 +191,7 @@ export default {
       const achieved = timeline.points.map(point => point.cumulativeAchieved);
       const required = timeline.points.map(point => point.cumulativeRequired);
       const targetLine = timeline.points.map(() => timeline.target);
-      const predicted = this.buildPrediction(labels, achieved, progress);
+      const predicted = this.buildPrediction(labels, achieved, required, progress);
 
       if (this.goalChartInstance) {
         const chart = this.goalChartInstance;
@@ -230,9 +229,9 @@ export default {
      * A dashed segment from today's achieved total to the predicted
      * completion (date, target), if the progress endpoint projected one.
      * The prediction date is appended as an extra label when it falls
-     * beyond the goal's period.
+     * beyond the goal's period; the aligned series are padded to match.
      */
-    buildPrediction: function (labels, achieved, progress) {
+    buildPrediction: function (labels, achieved, required, progress) {
       const predicted = labels.map(() => null);
       if (!progress || !progress.predictedCompletion) {
         return predicted;
@@ -244,12 +243,12 @@ export default {
       }
       predicted[startIndex] = achieved[startIndex];
       const predictionDate = new Date(progress.predictedCompletion).toISOString().slice(0, 10);
-      let endIndex = labels.indexOf(predictionDate);
+      const endIndex = labels.indexOf(predictionDate);
       if (endIndex === -1) {
         labels.push(predictionDate);
         achieved.push(null);
-        predicted.push(progress.target);
         required.push(null);
+        predicted.push(progress.target);
       } else {
         predicted[endIndex] = progress.target;
       }
@@ -278,6 +277,7 @@ export default {
       } else {
         this.fetchActivities();
         this.fetchGoals();
+        this.fetchActivityTimeline();
       }
     },
   },
