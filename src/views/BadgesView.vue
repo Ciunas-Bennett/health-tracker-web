@@ -102,10 +102,10 @@ export default {
 
 <style scoped>
 .badge-art {
-  min-height: 96px;
+  min-height: 132px;
 }
 .badge-art :deep(svg) {
-  width: 96px;
-  height: 96px;
+  width: 132px;
+  height: 132px;
 }
 </style>
